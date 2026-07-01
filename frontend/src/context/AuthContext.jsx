@@ -11,8 +11,30 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (user) localStorage.setItem("wp_user", JSON.stringify(user));
-    else localStorage.removeItem("wp_user");
+    if (user) {
+      localStorage.setItem("wp_user", JSON.stringify(user));
+    } else {
+      localStorage.removeItem("wp_user");
+    }
+  }, [user]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("wp_token");
+    if (!user && token) {
+      (async () => {
+        setLoading(true);
+        try {
+          const { data } = await api.get("/auth/profile");
+          setUser(data.user);
+        } catch (err) {
+          localStorage.removeItem("wp_token");
+          localStorage.removeItem("wp_user");
+          setUser(null);
+        } finally {
+          setLoading(false);
+        }
+      })();
+    }
   }, [user]);
 
   const login = async (email, password) => {

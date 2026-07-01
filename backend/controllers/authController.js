@@ -5,21 +5,26 @@ import generateToken from "../utils/generateToken.js";
 
 // @desc Register new user
 // @route POST /api/auth/register
+const normalizeEmailQuery = (email) => ({
+  email: email.trim().toLowerCase(),
+});
+
 export const registerUser = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body;
+  const normalizedEmail = email?.trim().toLowerCase();
 
-  if (!name || !email || !password) {
+  if (!name || !normalizedEmail || !password) {
     res.status(400);
     throw new Error("Please provide name, email and password");
   }
 
-  const userExists = await User.findOne({ email });
+  const userExists = await User.findOne(normalizeEmailQuery(normalizedEmail)).collation({ locale: "en", strength: 2 });
   if (userExists) {
     res.status(400);
     throw new Error("An account with this email already exists");
   }
 
-  const user = await User.create({ name, email, password });
+  const user = await User.create({ name: name.trim(), email: normalizedEmail, password });
 
   res.status(201).json({
     success: true,
@@ -32,8 +37,14 @@ export const registerUser = asyncHandler(async (req, res) => {
 // @route POST /api/auth/login
 export const loginUser = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
+  const normalizedEmail = email?.trim().toLowerCase();
 
-  const user = await User.findOne({ email });
+  if (!normalizedEmail || !password) {
+    res.status(400);
+    throw new Error("Please provide email and password");
+  }
+
+  const user = await User.findOne(normalizeEmailQuery(normalizedEmail)).collation({ locale: "en", strength: 2 });
   if (!user || !(await user.matchPassword(password))) {
     res.status(401);
     throw new Error("Invalid email or password");
@@ -50,16 +61,19 @@ export const loginUser = asyncHandler(async (req, res) => {
 // @route POST /api/auth/google
 export const googleAuth = asyncHandler(async (req, res) => {
   const { googleId, name, email, profilePhoto } = req.body;
+  const normalizedEmail = email?.trim().toLowerCase();
 
-  if (!googleId || !email) {
+  if (!googleId || !normalizedEmail) {
     res.status(400);
     throw new Error("Missing Google account details");
   }
 
-  let user = await User.findOne({ $or: [{ googleId }, { email }] });
+  let user = await User.findOne({
+    $or: [{ googleId }, normalizeEmailQuery(normalizedEmail)],
+  }).collation({ locale: "en", strength: 2 });
 
   if (!user) {
-    user = await User.create({ name, email, googleId, profilePhoto });
+    user = await User.create({ name, email: normalizedEmail, googleId, profilePhoto });
   } else if (!user.googleId) {
     user.googleId = googleId;
     await user.save();

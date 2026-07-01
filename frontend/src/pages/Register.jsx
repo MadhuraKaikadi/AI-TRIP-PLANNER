@@ -15,7 +15,12 @@ const Register = () => {
       toast.success("Account created!");
       navigate("/dashboard");
     } catch (err) {
-      toast.error(err.response?.data?.message || "Registration failed");
+      const message = err.response?.data?.message;
+      if (message?.includes("already exists")) {
+        toast.error("An account with this email already exists. Please login instead.");
+      } else {
+        toast.error(message || "Registration failed");
+      }
     }
   };
 
